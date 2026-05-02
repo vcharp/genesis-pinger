@@ -1,0 +1,26 @@
+name: ping-genesis
+on:
+  schedule:
+    # Every 5 min. GHA scheduled workflows throttle is much lighter on public
+    # repos than private ones — in practice this fires within ~5-10 min.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hit /api/tick (background) + /api/heal
+        run: |
+          # Background tick — Vercel function processes due agents.
+          # We don't wait so the workflow finishes fast (< 1 min of GHA budget).
+          curl -fsSL --max-time 280 \
+            "https://genesis-omega-beige.vercel.app/api/tick?trigger=public-cron" \
+            > /tmp/tick.out 2>&1 &
+          # Foreground health check so the job logs reflect prod state.
+          curl -fsS --max-time 30 \
+            "https://genesis-omega-beige.vercel.app/api/heal" || true
+          echo "tick fired in background at $(date -u +%H:%M:%S)"
